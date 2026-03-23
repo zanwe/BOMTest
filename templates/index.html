@@ -251,6 +251,10 @@
         .type-连接器 { background: #fce4ec; color: #ad1457; }
         .type-TVS { background: #ede7f6; color: #4527a0; }
         .type-PCB { background: #fff8e1; color: #f57f17; }
+        .type-开关 { background: #efebe9; color: #4e342e; }
+        .type-保险丝 { background: #fffde7; color: #fbc02d; }
+        .type-变压器 { background: #f3e5f5; color: #6a1b9a; }
+        .type-继电器 { background: #e0f2f1; color: #00695c; }
         .type-其他 { background: #f5f5f5; color: #616161; }
         .type-未知 { background: #ffe0b2; color: #e65100; }
 
@@ -361,14 +365,14 @@
                         <tr>
                             <th>序号</th>
                             <th>类型</th>
-                            <th>名称</th>
                             <th>值</th>
                             <th>封装类型</th>
                             <th>位号</th>
                             <th>位号(展开)</th>
                             <th>数量</th>
                             <th>实际数量</th>
-                            <th>数量匹配</th>
+                            <th>匹配</th>
+                            <th>备注</th>
                         </tr>
                     </thead>
                     <tbody id="resultsBody"></tbody>
@@ -467,14 +471,14 @@
                 row.innerHTML = `
                     <td>${item['序号']}</td>
                     <td><span class="type-badge type-${item['类型']}">${item['类型']}</span></td>
-                    <td>${item['名称']}</td>
-                    <td>${item['值']}</td>
+                    <td>${item['值'] || '-'}</td>
                     <td>${item['封装类型'] || '-'}</td>
-                    <td>${item['位号']}</td>
+                    <td>${item['位号'] || '-'}</td>
                     <td class="expanded-ref" title="${item['位号(展开)']}">${item['位号(展开)'] || '-'}</td>
                     <td>${item['数量']}</td>
                     <td>${item['实际数量']}</td>
                     <td><span class="${matchClass}">${item['数量匹配']}</span></td>
+                    <td title="${item['备注']}">${item['备注'] || '-'}</td>
                 `;
                 resultsBody.appendChild(row);
             });

@@ -32,72 +32,178 @@ def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
-# 元件类型识别字典（按优先级排序，优先匹配更具体的类型）
-COMPONENT_TYPES = [
-    ('PCB', ['pcb', '印制板', '电路板']),
-    ('IC', ['ic', '芯片', '集成电路', 'mcu', 'cpu', 'fpga', 'dsp']),
-    ('TVS', ['tvs', '瞬态抑制']),
-    ('电阻', ['电阻', 'resistor', 'r', '排阻', '电阻网络']),
-    ('电容', ['电容', 'capacitor', 'c', '电容阵列']),
-    ('电感', ['电感', 'inductor', 'l', '磁珠', 'ferrite bead', '贴片电感']),
-    ('二极管', ['二极管', 'diode', 'd', 'led']),
-    ('三极管', ['三极管', 'transistor', 'q', 'bjt', 'mosfet']),
-    ('晶振', ['晶振', 'oscillator', 'y', 'x', '晶体']),
-    ('连接器', ['连接器', 'connector', 'j', 'p', '插座', '插头'])
+# 元件识别规则库（按优先级排序）
+# prefixes: 位号开头的字母前缀
+# keywords: 名称或规格中包含的关键字
+COMPONENT_RULES = [
+    ('PCB', {'prefixes': [], 'keywords': ['pcb', '印制板', '电路板', '线路板']}),
+    ('IC', {'prefixes': ['U', 'IC', 'N'], 'keywords': ['ic', '芯片', '集成电路', 'mcu', 'cpu', 'fpga', 'dsp', '主控']}),
+    ('电阻', {'prefixes': ['R', 'RN'], 'keywords': ['电阻', 'resistor', '排阻', '电阻网络']}),
+    ('电容', {'prefixes': ['C', 'CP'], 'keywords': ['电容', 'capacitor', '电容阵列', 'e.cap']}),
+    ('电感', {'prefixes': ['L', 'FB', 'BEAD'], 'keywords': ['电感', 'inductor', '磁珠', 'ferrite bead', '贴片电感']}),
+    ('二极管', {'prefixes': ['D', 'ZD', 'LED'], 'keywords': ['二极管', 'diode', 'led', '稳压管', '发光二极管']}),
+    ('三极管', {'prefixes': ['Q'], 'keywords': ['三极管', 'transistor', 'bjt', 'mosfet', 'mos管']}),
+    ('TVS', {'prefixes': ['D', 'TVS'], 'keywords': ['tvs', '瞬态抑制']}),
+    ('晶振', {'prefixes': ['Y', 'X'], 'keywords': ['晶振', 'oscillator', '晶体']}),
+    ('连接器', {'prefixes': ['J', 'P', 'CN', 'CON', 'JP', 'SD', 'USB'], 'keywords': ['连接器', 'connector', '插座', '插头', '接口', '排针', '端子', '卡座', 'socket']}),
+    ('开关', {'prefixes': ['SW', 'KEY', 'S'], 'keywords': ['开关', 'switch', '按键']}),
+    ('保险丝', {'prefixes': ['F', 'FUSE'], 'keywords': ['保险丝', 'fuse']}),
+    ('变压器', {'prefixes': ['T'], 'keywords': ['变压器', 'transformer']}),
+    ('继电器', {'prefixes': ['K'], 'keywords': ['继电器', 'relay']})
 ]
 
 # 封装类型识别模式
 PACKAGE_PATTERNS = [
-    r'\b(SOT-?\d+)\b',
-    r'\b(SOP-?\d+)\b',
-    r'\b(SSOP-?\d+)\b',
-    r'\b(TSSOP-?\d+)\b',
-    r'\b(QFP-?\d+)\b',
-    r'\b(LQFP-?\d+)\b',
-    r'\b(TQFP-?\d+)\b',
-    r'\b(QFN-?\d+)\b',
+    r'\b(SOT-?\d+L?)\b',
+    r'\b(SOP-?\d+L?)\b',
+    r'\b(SSOP-?\d+L?)\b',
+    r'\b(TSSOP-?\d+L?)\b',
+    r'\b(QFP-?\d+L?)\b',
+    r'\b(LQFP-?\d+L?)\b',
+    r'\b(TQFP-?\d+L?)\b',
+    r'\b(QFN-?\d+L?)\b',
     r'\b(BGA-?\d+)\b',
     r'\b(SOIC-?\d+)\b',
     r'\b(DIP-?\d+)\b',
     r'\b(TO-?\d+[A-Z]?)\b',
     r'\b(SOD-?\d+)\b',
-    r'\b(0805)\b',
-    r'\b(0603)\b',
+    r'\b(0201)\b',
     r'\b(0402)\b',
+    r'\b(0603)\b',
+    r'\b(0805)\b',
     r'\b(1206)\b',
     r'\b(1210)\b',
+    r'\b(1812)\b',
+    r'\b(2010)\b',
     r'\b(2512)\b',
+    r'\b(SMA)\b',
+    r'\b(SMB)\b',
+    r'\b(SMC)\b',
+    r'\b(DO-?\d+)\b',
     r'\b(AXIAL-?\d+)\b',
     r'\b(RADIAL-?\d+)\b',
     r'\b(LED-?\d+)\b',
-    r'\b(USB-?[A-Z]+)\b',
+    r'\b(USB-?[A-Z0-9\-]+)\b',
     r'\b(HDMI)\b',
-    r'\b(RJ-?\d+)\b',
-    r'\b(PH-?\d+\.?\d*)\b',
-    r'\b(XH-?\d+\.?\d*)\b',
+    r'\b(RJ-?45|RJ-?11)\b',
+    r'\b(PH-?\d+\.?\d*[A-Z]?)\b',
+    r'\b(XH-?\d+\.?\d*[A-Z]?)\b',
     r'\b(间距\d+\.?\d*)\b',
+    r'\b(SMD)\b',
 ]
 
 # 列名关键词映射（用于智能识别列）
 COLUMN_KEYWORDS = {
-    '序号': ['序号', '项次', 'no', '编号', 'item', 'id'],
-    '名称': ['名称', '物料名称', '品名', 'name', '元件名称', '物料', 'description'],
-    '规格参数': ['规格参数', '规格', '型号', 'model', '描述', '参数', '值', 'value'],
-    '位号': ['位号', '位置', 'designator', 'ref', 'reference', 'location'],
-    '数量': ['数量', '用量', 'qty', 'quantity'],
-    '备注': ['备注', 'note', '说明', '注释']
+    '序号': ['序号', '项次', 'no', '编号', 'item', 'id', 'sn'],
+    '名称': ['名称', '物料名称', '品名', 'name', '元件名称', '物料', 'description', '零件名称', '材料名称'],
+    '规格参数': ['规格参数', '规格', '型号', 'model', '描述', '参数', '值', 'value', '规格描述', '规格型号', '规格（mm）'],
+    '位号': ['位号', '位置', 'designator', 'ref', 'reference', 'location', '位置号', '零件位置', '位号(ref des)'],
+    '数量': ['数量', '用量', 'qty', 'quantity', '单位用量'],
+    '品牌': ['品牌', '厂商', 'brand', 'manufacturer', '厂家', '品牌/厂商'],
+    '单位': ['单位', 'unit'],
+    '封装': ['封装', 'package', '型号封装/图号'],
+    '备注': ['备注', 'note', '说明', '注释', 'remarks']
 }
 
 
-def identify_component_type(name):
-    """识别元件类型"""
-    if pd.isna(name):
-        return '未知'
-    name_lower = str(name).lower()
-    for comp_type, keywords in COMPONENT_TYPES:
-        for keyword in keywords:
-            if keyword.lower() in name_lower:
+def extract_core_value(name, spec, comp_type):
+    """
+    根据元件类型从名称和规格中提取核心“值”
+    电阻：提取阻值 (如 10K, 100R, 10K 1%)
+    电容：提取容值和耐压 (如 10uF/16V, 100nF)
+    电感：提取感值 (如 10uH)
+    IC：提取型号 (如 STM32F407VGT6)
+    其他：尝试提取型号或保留名称关键部分
+    """
+    text = (str(name) + " " + str(spec)).upper()
+
+    if comp_type == 'PCB':
+        return ""
+    
+    if comp_type == '电阻':
+        # 匹配阻值，如 10K, 4.7K, 100R, 0.2R, 10M, 10K 1%
+        res_match = re.search(r'(\d+\.?\d*[KkMmRrΩΩ]?)\s*([±\d%]+)?', text)
+        if res_match:
+            val = res_match.group(1)
+            tol = res_match.group(2) if res_match.group(2) else ""
+            return f"{val} {tol}".strip()
+            
+    elif comp_type == '电容':
+        # 匹配容值和耐压，如 10UF/16V, 100NF, 10UF 25V
+        cap_match = re.search(r'(\d+\.?\d*[UuNnPpfF]{1,2})\s*([/\s]?\d+V)?', text)
+        if cap_match:
+            val = cap_match.group(1)
+            volt = cap_match.group(2).replace('/', '').strip() if cap_match.group(2) else ""
+            return f"{val}/{volt}" if volt else val
+            
+    elif comp_type == '电感':
+        # 匹配感值，如 10UH, 4.7NH
+        ind_match = re.search(r'(\d+\.?\d*[UuNnHh]{1,2})', text)
+        if ind_match:
+            return ind_match.group(1)
+            
+    elif comp_type == 'IC':
+        # IC 型号通常是字母开头，后面带数字和字母的组合，且较长
+        # 尝试排除常见的描述词，提取看起来像型号的部分
+        # 这里使用一种启发式方法：找最长的看起来像型号的单词
+        words = re.findall(r'[A-Z0-9\-]{4,}', text)
+        if words:
+            # 排除掉常见的非型号大写词
+            exclude = ['ROHS', 'LQFP', 'SOP', 'TSSOP', 'QFN', 'BGA', 'PACKAGE']
+            filtered = [w for w in words if w not in exclude]
+            if filtered:
+                return max(filtered, key=len)
+    
+    # 如果是二极管、三极管等，也尝试寻找型号
+    if comp_type in ['二极管', '三极管', 'MOS管', 'TVS', '稳压管']:
+        words = re.findall(r'[A-Z0-9\-]{3,}', text)
+        if words:
+            exclude = ['ROHS', 'SOT-23', 'SOD-123', 'SMA', 'SMB', 'SMC', 'LED', 'DIODE']
+            filtered = [w for w in words if w not in exclude]
+            if filtered:
+                return max(filtered, key=len)
+
+    # 默认处理：如果无法精准提取，则返回名称或规格的前一部分
+    if pd.notna(name) and str(name).strip():
+        return str(name).split()[0]
+    return str(spec).split()[0] if pd.notna(spec) else "未知"
+
+
+def identify_component_type(name, spec, ref):
+    """
+    智能识别元件类型
+    优先级：位号前缀 > 强关键字匹配
+    """
+    text = (str(name) + " " + str(spec)).lower()
+    ref = str(ref).upper().strip()
+    
+    # 1. 尝试从位号识别 (最精准)
+    if ref:
+        # 提取位号前缀 (如 R123 -> R, ANT1 -> ANT, CN1 -> CN, SD1 -> SD)
+        prefix_match = re.match(r'^([A-Z]+)', ref)
+        if prefix_match:
+            prefix = prefix_match.group(1)
+            # 优先匹配较长的前缀 (如 ZD 优于 D)
+            matching_types = []
+            for comp_type, rules in COMPONENT_RULES:
+                if prefix in rules['prefixes']:
+                    matching_types.append((comp_type, len(prefix)))
+            
+            if matching_types:
+                # 按前缀长度降序排序，取最长匹配
+                matching_types.sort(key=lambda x: x[1], reverse=True)
+                return matching_types[0][0]
+
+    # 2. 尝试从关键字识别
+    for comp_type, rules in COMPONENT_RULES:
+        for keyword in rules['keywords']:
+            # 关键字匹配需要注意：避免单字误杀
+            if len(keyword) == 1:
+                # 单个字母关键字不参与文本内容匹配，只用于前缀匹配（已在上面处理）
+                continue
+            if keyword.lower() in text:
                 return comp_type
+                
     return '其他'
 
 
@@ -145,8 +251,8 @@ def expand_designator(designator_str):
         return []
     
     result = []
-    # 支持中英文逗号、顿号、斜杠、空格、制表符、换行符等多种分隔符
-    parts = re.split(r'[,，、/／;；\s\t\n\r]+', designator_str)
+    # 支持中英文逗号、顿号、斜杠、点号、空格、制表符、换行符等多种分隔符
+    parts = re.split(r'[,，、/／;；\.\u3002\uff0e\s\t\n\r]+', designator_str)
     
     for part in parts:
         part = part.strip()
@@ -221,19 +327,22 @@ def find_header_row(df):
     智能查找表头行
     根据行内容判断是否包含表头关键词
     """
-    for idx in range(min(15, len(df))):
+    for idx in range(min(20, len(df))):  # 扩大搜索范围到前20行
         row = df.iloc[idx]
         row_text = ' '.join([str(x).lower() for x in row if pd.notna(x)])
         
         # 检查是否包含关键表头词
-        header_keywords = ['序号', '名称', '规格', '位号', '数量', 'no', 'name', 'qty', 'item']
+        header_keywords = ['序号', '名称', '规格', '位号', '数量', 'no', 'name', 'qty', 'item', '料号', '位置']
         match_count = sum(1 for keyword in header_keywords if keyword in row_text)
         
-        # 如果匹配到2个或以上关键词，认为是表头行
+        # 如果匹配到2个或以上关键词，或者是包含特定行业关键词，认为是表头行
         if match_count >= 2:
             return idx
     
-    # 默认返回第0行
+    # 如果没找到明显表头，但列数较多，可能第0行就是表头
+    if len(df.columns) >= 4:
+        return 0
+        
     return 0
 
 
@@ -290,8 +399,8 @@ def analyze_column_content(df, data_start_row):
         if not values:
             continue
         
-        # 分析是否为位号列（包含类似R1, C1, U1等格式）
-        ref_pattern = re.compile(r'^[A-Za-z]\d+([,，、\s]|$)')
+        # 分析是否为位号列（包含类似R1, C1, U1, CN1, LED1等格式）
+        ref_pattern = re.compile(r'^[A-Za-z]{1,6}\d+([,，、/\.\u3002\uff0e\s]|$)')
         ref_matches = sum(1 for v in values if ref_pattern.match(str(v)))
         if ref_matches >= len(values) * 0.3:
             content_analysis['位号'] = col_idx
@@ -335,8 +444,8 @@ def parse_single_column_line(line):
     # 位号通常是 R/C/U 开头加数字，可能有多个用逗号分隔
     # 数量通常是1-3位数字
     
-    # 从行尾开始匹配位号（通常是 R/C/U 开头）
-    ref_match = re.search(r'([A-Za-z]\d+(?:\s*,\s*[A-Za-z]\d+)*)\s*$', line)
+    # 从行尾开始匹配位号（允许逗号/顿号/斜杠/点号等分隔）
+    ref_match = re.search(r'([A-Za-z]{1,6}\d+(?:\s*[,，、/／\.\u3002\uff0e]\s*[A-Za-z]{1,6}\d+)*)\s*$', line)
     if ref_match:
         ref = ref_match.group(1).strip()
         line_without_ref = line[:ref_match.start()].strip()
@@ -408,8 +517,11 @@ def parse_bom(file_path, file_ext):
         col_mapping = identify_columns(df, header_row_idx)
         logger.info(f"表头识别结果: {col_mapping}")
         
-        # 如果表头识别不完整，尝试通过内容分析补充
-        if len(col_mapping) < 4:
+        # 如果关键列（名称、规格、位号、数量）识别不完整，尝试通过内容分析补充
+        critical_keys = ['名称', '规格参数', '位号', '数量']
+        missing_critical = [k for k in critical_keys if k not in col_mapping]
+        
+        if missing_critical:
             content_mapping = analyze_column_content(df, header_row_idx + 1)
             for key, val in content_mapping.items():
                 if key not in col_mapping:
@@ -417,10 +529,9 @@ def parse_bom(file_path, file_ext):
             logger.info(f"补充内容分析后: {col_mapping}")
         
         # 设置默认列映射（如果某些列未识别到）
-        default_mapping = {'序号': 0, '名称': 1, '规格参数': 2, '位号': 3, '数量': 4}
-        for key, val in default_mapping.items():
-            if key not in col_mapping:
-                col_mapping[key] = val
+        # 只有在完全没有识别到任何列时才使用极端默认
+        if not col_mapping:
+            col_mapping = {'序号': 0, '名称': 1, '规格参数': 2, '位号': 3, '数量': 4}
         
         result = []
         seq_counter = 1
@@ -437,7 +548,7 @@ def parse_bom(file_path, file_ext):
                 # 安全获取列数据
                 def get_cell_value(row, col_idx, default=''):
                     try:
-                        if col_idx < len(row):
+                        if col_idx is not None and col_idx < len(row):
                             val = row[col_idx]
                             return val if pd.notna(val) else default
                         return default
@@ -445,48 +556,70 @@ def parse_bom(file_path, file_ext):
                         return default
                 
                 # 获取各列数据
-                name = get_cell_value(row, col_mapping.get('名称', 1), '')
-                value = get_cell_value(row, col_mapping.get('规格参数', 2), '')
-                ref = get_cell_value(row, col_mapping.get('位号', 3), '')
-                qty = get_cell_value(row, col_mapping.get('数量', 4), 1)
+                name = get_cell_value(row, col_mapping.get('名称'), '')
+                value = get_cell_value(row, col_mapping.get('规格参数'), '')
+                ref = get_cell_value(row, col_mapping.get('位号'), '')
+                qty = get_cell_value(row, col_mapping.get('数量'), 1)
+                brand = get_cell_value(row, col_mapping.get('品牌'), '')
+                unit = get_cell_value(row, col_mapping.get('单位'), '')
+                pkg_col = get_cell_value(row, col_mapping.get('封装'), '')
+                remark = get_cell_value(row, col_mapping.get('备注'), '')
                 
                 # 如果名称、值、位号都为空，跳过
                 if str(name).strip() == '' and str(value).strip() == '' and str(ref).strip() == '':
                     continue
                 
+                # 过滤掉可能的重复表头行或说明行
+                if str(name) == '物料名称' or str(ref) == '位号' or str(name) == '名称':
+                    continue
+
                 # 识别元件类型
-                comp_type = identify_component_type(name)
+                comp_type = identify_component_type(name, value, ref)
+
+                if comp_type == 'PCB':
+                    if str(remark).strip() == '' and str(ref).strip() != '':
+                        remark = ref
+                    ref = ''
+                
+                # 提取核心“值”
+                core_value = extract_core_value(name, value, comp_type)
                 
                 # 提取封装类型
-                package_type = extract_package_type(value)
+                package_type = pkg_col if pkg_col else extract_package_type(str(value) + " " + str(name))
                 
                 # 处理位号分离
-                expanded_refs = expand_designator(ref)
+                expanded_refs = expand_designator(ref) if comp_type != 'PCB' else []
                 expanded_ref_str = ','.join(expanded_refs) if expanded_refs else ''
                 
                 # 计算位号实际数量
-                actual_qty = len(expanded_refs)
+                actual_qty = len(expanded_refs) if comp_type != 'PCB' else 0
                 
                 # 处理数量
                 try:
-                    declared_qty = int(float(qty))
+                    # 尝试处理类似 "10套" 这样的字符串
+                    qty_str = str(qty).replace('套', '').replace('个', '').replace('PCS', '').strip()
+                    declared_qty = int(float(qty_str))
                 except (ValueError, TypeError):
                     declared_qty = 1
                 
                 # 检查数量是否匹配
-                qty_match = actual_qty == declared_qty if actual_qty > 0 else True
+                qty_match = True if comp_type == 'PCB' else (actual_qty == declared_qty if actual_qty > 0 else True)
                 
                 result.append({
                     '序号': str(seq_counter),
                     '类型': comp_type,
-                    '名称': str(name) if not pd.isna(name) else '',
-                    '值': str(value) if not pd.isna(value) else '',
+                    '值': core_value,
+                    '名称': str(name),
+                    '规格参数': str(value),
                     '封装类型': package_type,
-                    '位号': str(ref) if not pd.isna(ref) else '',
+                    '位号': str(ref),
                     '位号(展开)': expanded_ref_str,
                     '数量': declared_qty,
                     '实际数量': actual_qty,
-                    '数量匹配': '✓' if qty_match else '✗'
+                    '数量匹配': '✓' if qty_match else '✗',
+                    '品牌': str(brand),
+                    '单位': str(unit),
+                    '备注': str(remark)
                 })
                 seq_counter += 1
                 
@@ -519,7 +652,10 @@ def parse_single_column_bom(df):
                 ref = parsed['位号']
                 
                 # 识别元件类型（从规格参数中识别）
-                comp_type = identify_component_type(spec)
+                comp_type = identify_component_type(spec, spec, ref)
+                
+                # 提取核心“值”
+                core_value = extract_core_value(spec, spec, comp_type)
                 
                 # 提取封装类型
                 package_type = extract_package_type(package + ' ' + spec)
@@ -543,8 +679,9 @@ def parse_single_column_bom(df):
                 result.append({
                     '序号': str(seq_counter),
                     '类型': comp_type,
+                    '值': core_value,
                     '名称': spec[:30] if len(spec) > 30 else spec,  # 规格作为名称
-                    '值': spec,
+                    '规格参数': spec,
                     '封装类型': package_type or package,
                     '位号': ref,
                     '位号(展开)': expanded_ref_str,
