@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMT BOM信息整理与提取系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            padding: 20px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .upload-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9ff;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .status-section {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .status-section.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            display: block;
+        }
+
+        .status-section.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            display: block;
+        }
+
+        .status-section.loading {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+            display: block;
+        }
+
+        .export-section {
+            display: none;
+            margin-top: 20px;
+            text-align: right;
+        }
+
+        .export-section.visible {
+            display: block;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-left: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(240, 147, 251, 0.4);
+        }
+
+        .results-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            display: none;
+        }
+
+        .results-section.visible {
+            display: block;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .results-header h2 {
+            color: #333;
+        }
+
+        .results-info {
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95em;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        th {
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        tbody tr:hover {
+            background: #f8f9ff;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .type-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .type-电阻 { background: #e3f2fd; color: #1565c0; }
+        .type-电容 { background: #f3e5f5; color: #7b1fa2; }
+        .type-电感 { background: #fff3e0; color: #ef6c00; }
+        .type-IC { background: #e8f5e9; color: #2e7d32; }
+        .type-二极管 { background: #ffebee; color: #c62828; }
+        .type-三极管 { background: #f1f8e9; color: #558b2f; }
+        .type-晶振 { background: #e0f7fa; color: #00838f; }
+        .type-连接器 { background: #fce4ec; color: #ad1457; }
+        .type-TVS { background: #ede7f6; color: #4527a0; }
+        .type-PCB { background: #fff8e1; color: #f57f17; }
+        .type-其他 { background: #f5f5f5; color: #616161; }
+        .type-未知 { background: #ffe0b2; color: #e65100; }
+
+        .match-yes {
+            background: #e8f5e9;
+            color: #2e7d32;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 1.2em;
+        }
+
+        .match-no {
+            background: #ffebee;
+            color: #c62828;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 1.2em;
+        }
+
+        .expanded-ref {
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .expanded-ref:hover {
+            white-space: normal;
+            word-break: break-all;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .upload-area {
+                padding: 30px 20px;
+            }
+
+            .upload-icon {
+                font-size: 3em;
+            }
+
+            th, td {
+                padding: 8px 10px;
+                font-size: 0.85em;
+            }
+
+            .btn {
+                padding: 10px 16px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>SMT BOM信息整理与提取系统</h1>
+            <p>智能解析BOM文件，精准提取关键信息 | 支持位号分离、数量匹配、封装提取</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">点击或拖拽文件到此处上传</div>
+                <div class="upload-hint">支持 .csv, .xlsx, .xls 格式文件（自动识别表头）</div>
+            </div>
+            <input type="file" id="fileInput" accept=".csv,.xlsx,.xls">
+
+            <div class="status-section" id="statusSection"></div>
+
+            <div class="export-section" id="exportSection">
+                <button class="btn btn-success" onclick="exportData('csv', 'normal')">导出 CSV</button>
+                <button class="btn btn-success" onclick="exportData('xlsx', 'normal')">导出 Excel</button>
+                <button class="btn btn-warning" onclick="exportData('xlsx', 'expanded')">导出展开位号</button>
+            </div>
+        </div>
+
+        <div class="results-section" id="resultsSection">
+            <div class="results-header">
+                <h2>提取结果</h2>
+                <div class="results-info" id="resultsInfo"></div>
+            </div>
+            <div class="table-container">
+                <table id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>类型</th>
+                            <th>名称</th>
+                            <th>值</th>
+                            <th>封装类型</th>
+                            <th>位号</th>
+                            <th>位号(展开)</th>
+                            <th>数量</th>
+                            <th>实际数量</th>
+                            <th>数量匹配</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentData = [];
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const statusSection = document.getElementById('statusSection');
+        const exportSection = document.getElementById('exportSection');
+        const resultsSection = document.getElementById('resultsSection');
+        const resultsBody = document.getElementById('resultsBody');
+        const resultsInfo = document.getElementById('resultsInfo');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            const validExtensions = ['.csv', '.xlsx', '.xls'];
+            const fileExtension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+
+            if (!validExtensions.includes(fileExtension)) {
+                showStatus('error', '不支持的文件格式，请上传 CSV、XLSX 或 XLS 文件');
+                return;
+            }
+
+            showStatus('loading', `正在处理文件: ${file.name}...`);
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showStatus('error', data.error);
+                    hideResults();
+                } else {
+                    currentData = data.data;
+                    showStatus('success', `成功提取 ${data.data.length} 条记录！`);
+                    displayResults(data.data);
+                    showExport();
+                }
+            })
+            .catch(error => {
+                showStatus('error', '上传失败: ' + error.message);
+                hideResults();
+            });
+        }
+
+        function showStatus(type, message) {
+            statusSection.className = 'status-section ' + type;
+            if (type === 'loading') {
+                statusSection.innerHTML = `<span class="loading-spinner"></span>${message}`;
+            } else {
+                statusSection.textContent = message;
+            }
+        }
+
+        function displayResults(data) {
+            resultsBody.innerHTML = '';
+            data.forEach((item, index) => {
+                const row = document.createElement('tr');
+                const matchClass = item['数量匹配'] === '✓' ? 'match-yes' : 'match-no';
+                row.innerHTML = `
+                    <td>${item['序号']}</td>
+                    <td><span class="type-badge type-${item['类型']}">${item['类型']}</span></td>
+                    <td>${item['名称']}</td>
+                    <td>${item['值']}</td>
+                    <td>${item['封装类型'] || '-'}</td>
+                    <td>${item['位号']}</td>
+                    <td class="expanded-ref" title="${item['位号(展开)']}">${item['位号(展开)'] || '-'}</td>
+                    <td>${item['数量']}</td>
+                    <td>${item['实际数量']}</td>
+                    <td><span class="${matchClass}">${item['数量匹配']}</span></td>
+                `;
+                resultsBody.appendChild(row);
+            });
+            resultsInfo.textContent = `共 ${data.length} 条记录`;
+            resultsSection.classList.add('visible');
+        }
+
+        function showExport() {
+            exportSection.classList.add('visible');
+        }
+
+        function hideResults() {
+            resultsSection.classList.remove('visible');
+            exportSection.classList.remove('visible');
+            currentData = [];
+        }
+
+        function exportData(format, mode) {
+            fetch('/export', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    data: currentData,
+                    format: format,
+                    mode: mode
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(err => {
+                        throw new Error(err.error || '导出失败');
+                    });
+                }
+                let filename;
+                if (mode === 'expanded') {
+                    filename = 'bom_export_expanded.xlsx';
+                } else {
+                    filename = format === 'csv' ? 'bom_export.csv' : 'bom_export.xlsx';
+                }
+                return response.blob().then(blob => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                });
+            })
+            .catch(error => {
+                alert('导出失败: ' + error.message);
+            });
+        }
+    </script>
+</body>
+</html>
