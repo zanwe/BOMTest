@@ -106,27 +106,40 @@ COLUMN_KEYWORDS = {
 }
 
 
+def extract_tolerance(name, spec):
+    """
+    提取精度信息（如 1%, ±5%, 0.1% 等）
+    """
+    text = (str(name) + " " + str(spec)).upper()
+    # 匹配带百分号的精度，如 1%, 5%, ±1%, +-5%, 0.1% 等
+    match = re.search(r'([±\+-]?\s*\d+\.?\d*\s*%)', text)
+    if match:
+        return match.group(1).replace(' ', '')
+    return ''
+
 def extract_core_value(name, spec, comp_type):
     """
     根据元件类型从名称和规格中提取核心“值”
-    电阻：提取阻值 (如 10K, 100R, 10K 1%)
+    电阻：提取阻值 (如 10K, 100R)
     电容：提取容值和耐压 (如 10uF/16V, 100nF)
     电感：提取感值 (如 10uH)
     IC：提取型号 (如 STM32F407VGT6)
     其他：尝试提取型号或保留名称关键部分
     """
     text = (str(name) + " " + str(spec)).upper()
-
+    
     if comp_type == 'PCB':
         return ""
     
     if comp_type == '电阻':
-        # 匹配阻值，如 10K, 4.7K, 100R, 0.2R, 10M, 10K 1%
-        res_match = re.search(r'(\d+\.?\d*[KkMmRrΩΩ]?)\s*([±\d%]+)?', text)
+        # 匹配阻值，如 10K, 4.7K, 100R, 0.2R, 10M
+        res_match = re.search(r'(\d+\.?\d*[KkMmRrΩ]+)', text)
         if res_match:
-            val = res_match.group(1)
-            tol = res_match.group(2) if res_match.group(2) else ""
-            return f"{val} {tol}".strip()
+            return res_match.group(1)
+        # 兜底匹配无单位数字
+        res_match = re.search(r'(\d+\.?\d*)', text)
+        if res_match:
+            return res_match.group(1)
             
     elif comp_type == '电容':
         # 匹配容值和耐压，如 10UF/16V, 100NF, 10UF 25V
@@ -584,6 +597,9 @@ def parse_bom(file_path, file_ext):
                 # 提取核心“值”
                 core_value = extract_core_value(name, value, comp_type)
                 
+                # 提取精度
+                tolerance = extract_tolerance(name, value)
+                
                 # 提取封装类型
                 package_type = pkg_col if pkg_col else extract_package_type(str(value) + " " + str(name))
                 
@@ -609,13 +625,12 @@ def parse_bom(file_path, file_ext):
                     '序号': str(seq_counter),
                     '类型': comp_type,
                     '值': core_value,
+                    '精度': tolerance,
                     '名称': str(name),
                     '规格参数': str(value),
                     '封装类型': package_type,
-                    '位号': str(ref),
                     '位号(展开)': expanded_ref_str,
                     '数量': declared_qty,
-                    '实际数量': actual_qty,
                     '数量匹配': '✓' if qty_match else '✗',
                     '品牌': str(brand),
                     '单位': str(unit),
@@ -657,6 +672,9 @@ def parse_single_column_bom(df):
                 # 提取核心“值”
                 core_value = extract_core_value(spec, spec, comp_type)
                 
+                # 提取精度
+                tolerance = extract_tolerance(spec, spec)
+                
                 # 提取封装类型
                 package_type = extract_package_type(package + ' ' + spec)
                 
@@ -680,13 +698,12 @@ def parse_single_column_bom(df):
                     '序号': str(seq_counter),
                     '类型': comp_type,
                     '值': core_value,
+                    '精度': tolerance,
                     '名称': spec[:30] if len(spec) > 30 else spec,  # 规格作为名称
                     '规格参数': spec,
                     '封装类型': package_type or package,
-                    '位号': ref,
                     '位号(展开)': expanded_ref_str,
                     '数量': declared_qty,
-                    '实际数量': actual_qty,
                     '数量匹配': '✓' if qty_match else '✗'
                 })
                 seq_counter += 1
@@ -817,11 +834,10 @@ def export_data():
             # 展开模式：每个位号一行
             expanded_data = []
             for item in data:
-                expanded_refs = expand_designator(item.get('位号', ''))
+                expanded_refs = expand_designator(item.get('位号(展开)', ''))
                 if expanded_refs:
                     for ref in expanded_refs:
                         expanded_item = item.copy()
-                        expanded_item['位号'] = ref
                         expanded_item['位号(展开)'] = ref
                         expanded_data.append(expanded_item)
                 else:
